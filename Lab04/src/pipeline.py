@@ -1,4 +1,5 @@
 """Run the Lab04 experiment: python -m Lab04.src.pipeline."""
+from .checkpoint import save_mlp, publish_models
 from .evaluate import predict
 import argparse
 from pathlib import Path
@@ -12,7 +13,7 @@ import pandas as pd
 import sklearn
 import torch
 import yaml
-from .preprocessing import LAB, FEATURES, TARGET, load_data, prepare
+from .preprocessing import LAB, FEATURES, TARGET, load_data, prepare, export_processed
 from .tuning import select_models
 from .report import generate
 from .evaluate import metrics
@@ -38,7 +39,7 @@ def run_pipeline(csv_path=None, config_path=None, output_root=None, quick=False)
             sequence += 1
     started = perf_counter()
     manifest = dict(run_id=run.name, status='running', started_at=now().isoformat(), quick=quick,
-        timezone='Asia/Ho_Chi_Minh', target=TARGET, target_unit='100000 USD', fit_split='train', refit=False,
+        timezone='Asia/Ho_Chi_Minh', target=TARGET, target_unit='1000 USD', fit_split='train', refit=False,
         versions=dict(python=platform.python_version(), torch=str(torch.__version__), sklearn=sklearn.__version__))
     def save():
         (run / 'run.json').write_text(json.dumps(manifest,indent=2)+'\n', encoding='utf-8')
@@ -59,13 +60,13 @@ def run_pipeline(csv_path=None, config_path=None, output_root=None, quick=False)
         model_dir, evaluation = run / 'models', run / 'evaluation'
         model_dir.mkdir(); evaluation.mkdir()
         joblib.dump(scaler, model_dir / 'scaler.joblib')
-        (model_dir / 'schema.json').write_text(json.dumps(dict(features=FEATURES,target=TARGET,target_unit='100000 USD'),indent=2),encoding='utf-8')
+        (model_dir / 'schema.json').write_text(json.dumps(dict(features=FEATURES,target=TARGET,target_unit='1000 USD'),indent=2),encoding='utf-8')
         log('validation_selection')
         models, choices = select_models(arrays, config, evaluation)
         (evaluation / 'selection.json').write_text(json.dumps(choices,indent=2),encoding='utf-8')
         for name, model in models.items():
             if name == 'mlp':
-                torch.save(dict(state_dict=model.state_dict(), input_dim=len(FEATURES), hidden=choices[name]['params']['hidden']), model_dir / 'mlp.pt')
+                save_mlp(model, model_dir / 'mlp.pt')
             else:
                 joblib.dump(model, model_dir / f'{name}.joblib')
         log('final_test_evaluation')
@@ -85,6 +86,7 @@ def run_pipeline(csv_path=None, config_path=None, output_root=None, quick=False)
         pd.DataFrame(rows).to_csv(evaluation / 'metrics.csv',index=False)
         log('report')
         generate(run)
+        export_processed(LAB / 'Data/preprocessing', arrays, frames, run.name)
         manifest['status'] = 'success'
         print(pd.DataFrame(rows).to_string(index=False), flush=True)
     except BaseException as error:
@@ -93,12 +95,13 @@ def run_pipeline(csv_path=None, config_path=None, output_root=None, quick=False)
     finally:
         manifest.update(finished_at=now().isoformat(),duration_seconds=perf_counter()-started)
         save()
+    publish_models(run, LAB / "models")
     return run
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--data', help='Local CSV with California Housing feature and target names')
+    parser.add_argument('--data', help='Local CSV with Boston Housing feature and target names')
     parser.add_argument('--config')
     parser.add_argument('--quick', action='store_true', help='Smoke run only; five epochs, not final experiment')
     args = parser.parse_args()
