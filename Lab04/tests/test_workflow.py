@@ -14,8 +14,8 @@ from Lab04.src.predict import predict_csv
 class WorkflowTests(unittest.TestCase):
     def test_no_leakage_and_saved_predictions(self):
         rng = np.random.default_rng(7)
-        frame = pd.DataFrame(rng.normal(size=(120,8)),columns=FEATURES)
-        frame[TARGET] = 2 + frame.MedInc * .3 + frame.HouseAge ** 2 * .05
+        frame = pd.DataFrame(rng.normal(size=(120,len(FEATURES))),columns=FEATURES)
+        frame[TARGET] = 2 + frame.rm * .3 + frame.age ** 2 * .05
         with TemporaryDirectory() as tmp:
             root=Path(tmp)
             path=root/'input.csv'; frame.to_csv(path,index=False)
@@ -31,12 +31,12 @@ class WorkflowTests(unittest.TestCase):
             self.assertFalse(ids[0]&ids[1] or ids[0]&ids[2] or ids[1]&ids[2])
             self.assertEqual(len(set.union(*ids)),len(frame))
             scaler=joblib.load(run/'models/scaler.joblib')
-            np.testing.assert_allclose(scaler.mean_,splits['train'][FEATURES].mean())
+            np.testing.assert_allclose(scaler.named_steps["standardscaler"].mean_,splits['train'][FEATURES].mean())
             test=run/'preprocessing/test.csv'
             # Checkpoints/scaler must reproduce predictions with no training at inference.
             for name in ['mlp','linear_regression','decision_tree','random_forest']:
                 expected=pd.read_csv(run/f'evaluation/{name}_predictions.csv').predicted
-                actual=predict_csv(run,test,name).prediction_100000_usd
+                actual=predict_csv(run,test,name).prediction_1000_usd
                 np.testing.assert_allclose(actual,expected,rtol=1e-5,atol=1e-5)
             self.assertTrue((run/'figures/learning_curve.png').exists())
             self.assertTrue((run/'report.md').exists())
@@ -47,9 +47,9 @@ class WorkflowTests(unittest.TestCase):
     def test_reject_nonfinite_input(self):
         with TemporaryDirectory() as tmp:
             path=Path(tmp)/'bad.csv'
-            frame=pd.DataFrame(np.zeros((25,8)),columns=FEATURES)
+            frame=pd.DataFrame(np.zeros((25,len(FEATURES))),columns=FEATURES)
             frame[TARGET]=1
-            frame.loc[0,'MedInc']=np.inf
+            frame.loc[0,'rm']=np.inf
             frame.to_csv(path,index=False)
             with self.assertRaises(ValueError):
                 load_data(path)

@@ -6,9 +6,9 @@ import re
 import joblib
 import numpy as np
 import pandas as pd
-import torch
 from .preprocessing import LAB
-from .model import MLP
+from .checkpoint import load_mlp
+from .evaluate import predict as predict_mlp
 
 
 def predict_csv(run, input_path, model_name='mlp'):
@@ -23,14 +23,12 @@ def predict_csv(run, input_path, model_name='mlp'):
         raise ValueError('Input features must be finite.')
     X = joblib.load(directory / 'scaler.joblib').transform(X).astype('float32')
     if model_name == 'mlp':
-        checkpoint = torch.load(directory / 'mlp.pt', map_location='cpu', weights_only=True)
-        model = MLP(checkpoint['input_dim'], checkpoint['hidden'])
-        model.load_state_dict(checkpoint['state_dict'])
+        model = load_mlp(directory / 'mlp.pt')
     else:
         model = joblib.load(directory / f'{model_name}.joblib')
     result = frame.copy()
-    result['prediction_100000_usd'] = model.predict(X)
-    result['prediction_usd'] = result['prediction_100000_usd'] * 100000
+    result['prediction_1000_usd'] = predict_mlp(model, X) if model_name == 'mlp' else model.predict(X)
+    result['prediction_usd'] = result['prediction_1000_usd'] * 1000
     result['run_id'] = run.name
     return result
 

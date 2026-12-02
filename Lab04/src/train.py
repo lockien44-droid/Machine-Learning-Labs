@@ -30,12 +30,18 @@ def fit_mlp(X, y, V, actual, params, seed):
     # 2. Khởi tạo MLP
     # X.shape[1] là số đặc trưng đầu vào.
     # params["hidden"] chứa cấu trúc các lớp ẩn.
-    model = MLP(X.shape[1], params["hidden"])
+    model = MLP(
+        X.shape[1], params["hidden"],
+        hidden_activations=params.get("hidden_activations"),
+        output_activation=params.get("output_activation", "linear"),
+        dropout_rate=params.get("dropout_rate", 0.0),
+    )
 
     # 3. Chọn cách cập nhật trọng số và cách tính lỗi
     optimizer = torch.optim.Adam(
         model.parameters(),
         lr=params["learning_rate"],
+        weight_decay=params.get("weight_decay", 0.0),
     )
     criterion = nn.MSELoss()
 

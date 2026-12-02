@@ -47,7 +47,7 @@ learning_rate, hidden và patience là tham số cấu hình. Trọng số và b
 - MAE = trung bình của |thực tế − dự đoán|.
 - R² = 1 − tổng bình phương sai số / tổng bình phương độ lệch target so với trung bình tập đánh giá.
 
-RMSE và MAE nhân 100.000 sẽ đổi sang USD. MSE nhân 100.000² sẽ đổi sang USD². Mẫu số của R² và các trường hợp target hằng được xử lý trong [evaluate.py](../src/evaluate.py).
+RMSE và MAE nhân 1.000 sẽ đổi sang USD. MSE nhân 1.000² sẽ đổi sang USD². Mẫu số của R² và các trường hợp target hằng được xử lý trong [evaluate.py](../src/evaluate.py).
 
 ## Chế độ kiểm tra nhanh
 
